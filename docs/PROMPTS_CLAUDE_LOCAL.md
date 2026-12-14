@@ -20,7 +20,9 @@ Não faça commit nem push. Se um comando falhar, pare e mostre o comando e o er
 
 1. Clone https://github.com/andersonBudziak/biomassa-araucaria-flona-irati em C:\dev\ e faça
    checkout da branch feat/pipeline-python.
-2. Crie o ambiente: conda env create -f envs/environment.yml ; conda activate flona ;
+2. Se o conda pedir os Termos de Serviço do canal defaults (CondaToSNonInteractiveError), rode
+   conda config --remove channels defaults (o ambiente só usa conda-forge, pytorch e nvidia).
+   Crie o ambiente: conda env create -f envs/environment.yml ; conda activate flona ;
    pip install -e .[lidar,dl,s2,fm,dev]
 3. Confirme a GPU: python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
    Se cuda for False, instale o PyTorch com CUDA 12.x pelo comando oficial e teste de novo.
@@ -59,7 +61,8 @@ R = C:/dev/flona_resultados
 1. Rasters dos 14 blocos (DTM, CHM, intensidade, RGB, densidade a 0,25 m):
    python -m flona.lidar.rasters --glob "D/BLOCO_*/BLOCO_??_LIDAR.las" --out R/rasters_blocos
 2. Rasters das parcelas: python -m flona.lidar.rasters --glob "D/BLOCO_*/BLOCO_??_P?_LIDAR.las" --out R/rasters_parcelas
-   Parcelas puladas por falta de solo devem ser só as de densidade muito baixa (B07_P2, B07_P4, B18_P3).
+   As parcelas de baixa densidade (B07_P2, B07_P4, B18_P3) podem ser rasterizadas normalmente: elas ficam
+   fora da modelagem pelo "exclude" do config. Uma nuvem só é pulada se tiver menos de 10 pontos de solo.
 3. Abra 2 rasters de bloco e salve um PNG com o CHM e o RGB lado a lado (R/fase2/amostra_chm_rgb.png)
    para conferir se as copas aparecem e se o RGB não está escuro ou saturado.
 4. Recortes: python -m flona.lidar.patches --rasters R/rasters_blocos --out R/patches.npz
