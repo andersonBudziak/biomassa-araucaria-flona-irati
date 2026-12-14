@@ -1,0 +1,40 @@
+# Copie para configs/local.yaml (ignorado pelo git) e ajuste os caminhos da sua máquina.
+# Caminhos relativos são resolvidos a partir de data_root.
+data_root: "C:/dev/flona_dados"          # fora do OneDrive
+results_root: "C:/dev/flona_resultados"
+seed: 42
+
+inventory:
+  xlsx: "FLONA_Irati_processamento/dados/DADOS ATT1.xlsx"
+  sheet: "FLONA"
+  allometry: "geral"        # "geral" reproduz o pipeline em R; "por_grupo" usa a equação da Araucária
+
+plots:
+  gpkg: "Projeto_LIDAR_Flona_Irati_SIRGAS_2000_11-09-2026/produto_parcelas/FLONA_IRATI_100_PARCELAS.gpkg"
+  layer: "parcelas"
+  nominal_area_m2: 2500
+  exclude: ["BLOCO_07_P2", "BLOCO_07_P4", "BLOCO_18_P3"]   # densidade LiDAR insuficiente
+
+lidar:
+  plot_las_glob: "FLONA_Irati_processamento/dados/RECORTES_LIDAR_FLONA_02/BLOCO_*/BLOCO_*_P?_LIDAR.las"
+  block_las_glob: "FLONA_Irati_processamento/dados/RECORTES_LIDAR_FLONA_02/BLOCO_*/BLOCO_??_LIDAR.las"
+  metrics_csv: "FLONA_Irati_processamento/saida/metricas_parcelas_flona_irati.csv"
+  resolution: 0.25          # m
+  crs: "EPSG:31982"
+
+ssl:
+  patch: 64
+  stride: 48
+  mask_ratio: 0.6
+  mask_patch: 8
+  epochs: 100
+  batch_size: 64            # RTX 4050 6 GB com AMP
+  lr: 0.0015
+  weight_decay: 0.05
+
+s2:
+  start: "2017-01-01"
+  end: "2025-12-31"
+  max_cloud: 60
+  chip_px: 32               # 320 m em volta do centro da parcela
+  baseline_years: [2017, 2018, 2019]

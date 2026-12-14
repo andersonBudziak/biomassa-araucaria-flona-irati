@@ -1,0 +1,35 @@
+# Fica em envs/ (e não na raiz) para o Streamlit Cloud continuar usando requirements.txt no deploy do site.
+# Ambiente completo (Windows + RTX 4050). Crie com:
+#   conda env create -f envs/environment.yml
+#   conda activate flona
+#   pip install -e .[lidar,dl,s2,fm,dev]
+name: flona
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pytorch>=2.2
+  - pytorch-cuda=12.1
+  - numpy
+  - pandas
+  - scipy
+  - scikit-learn
+  - matplotlib
+  - openpyxl
+  - pyarrow
+  - pyyaml
+  - laspy
+  - lazrs-python
+  - rasterio
+  - geopandas
+  - pyogrio
+  - xarray
+  - pytest
+  - pip
+  - pip:
+      - pystac-client
+      - planetary-computer
+      - odc-stac
+      - torchgeo

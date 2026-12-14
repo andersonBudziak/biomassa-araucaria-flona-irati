@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+
+# IDEs
+.idea/workspace.xml
+.vscode/
+
+# Dados: o inventário da FLONA é institucional (UNICENTRO/ICMBio) e os LAS têm 2,6 GB.
+# Nada disso entra no repositório. Aponte os caminhos em configs/local.yaml.
+dados/
+dados_brutos/
+resultados/
+runs/
+*.las
+*.laz
+*.tif
+*.tiff
+*.xlsx
+*.xls
+*.parquet
+*.npz
+*.pt
+*.pth
+*.ckpt
+*.zarr/
+configs/local.yaml
+
+# Exceção: geometria de apresentação já publicada no site
+!data/Parcelas.gpkg
