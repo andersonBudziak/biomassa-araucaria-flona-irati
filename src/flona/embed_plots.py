@@ -39,9 +39,21 @@ def plot_embedding(model, img: np.ndarray, mean, std, size=64, stride=32, device
     return np.concatenate([e.mean(0), e.std(0)]).astype("float32")
 
 
-def main(argv=None):
+def plot_embeddings(rasters_dir, model, mean, std, device="cpu") -> pd.DataFrame:
+    """Uma linha por parcela (BLOCO_XX_PY.tif) com as colunas emb_*."""
     import rasterio
 
+    rows = []
+    for f in sorted(Path(rasters_dir).glob("BLOCO_*_P?.tif")):
+        m = re.search(r"BLOCO_(\d+)_P(\d)", f.name)
+        with rasterio.open(f) as src:
+            img = np.nan_to_num(select_channels(src.read()), nan=0.0)
+        e = plot_embedding(model, img, mean, std, device=device)
+        rows.append({"parcela_id": f"BLOCO_{int(m.group(1)):02d}_P{m.group(2)}", **{f"emb_{i:03d}": v for i, v in enumerate(e)}})
+    return pd.DataFrame(rows)
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--rasters", required=True, help="pasta com BLOCO_XX_PY.tif (um por parcela)")
     ap.add_argument("--patches", required=True, help="patches.npz do pré-treino (para a normalização)")
@@ -53,14 +65,7 @@ def main(argv=None):
     norm = np.load(a.patches)
     mean, std = norm["mean"], norm["std"]
     model = load_model(a.ckpt, device)
-    rows = []
-    for f in sorted(Path(a.rasters).glob("BLOCO_*_P?.tif")):
-        m = re.search(r"BLOCO_(\d+)_P(\d)", f.name)
-        with rasterio.open(f) as src:
-            img = np.nan_to_num(select_channels(src.read()), nan=0.0)
-        e = plot_embedding(model, img, mean, std, device=device)
-        rows.append({"parcela_id": f"BLOCO_{int(m.group(1)):02d}_P{m.group(2)}", **{f"emb_{i:03d}": v for i, v in enumerate(e)}})
-    emb = pd.DataFrame(rows)
+    emb = plot_embeddings(a.rasters, model, mean, std, device)
     table = pd.read_parquet(a.table)
     out = table.merge(emb, on="parcela_id", how="inner")
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)

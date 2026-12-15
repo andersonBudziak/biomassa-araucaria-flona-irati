@@ -117,3 +117,25 @@ R = C:/dev/flona_resultados
    Não inclua .parquet de árvores, .xlsx, .las, .tif, .npz nem .pt.
 Relatório: a tabela de comparação e o caminho do zip.
 ```
+
+## Teste estrito da CNN (bloco de teste fora também do pré-treino)
+
+```text
+TESTE ESTRITO DA CNN. Responda em português. Mesmas regras do prompt geral (DADOS só leitura,
+sem commit/push, pare e salve R/relatorios/ERRO.md se algo falhar após uma tentativa de correção).
+Pasta: C:\dev\biomassa-araucaria-flona-irati, ambiente "flona". R = C:/dev/flona_resultados
+
+1. git pull na branch feat/pipeline-python e rode pytest -q (19 testes devem passar).
+2. python -m flona.strict_ssl --patches R/patches.npz --rasters R/rasters_parcelas
+     --table R/fase1/tabela_modelo.parquet --splits R/fase1/splits/leave_block_out.json
+     --transdutivo R/fase2/baseline --out R/fase2_estrito
+   São 13 pré-treinos de 100 épocas (~14 min cada na RTX 4050, cerca de 3 a 3,5 h no total).
+   Se for interrompido, rode o mesmo comando de novo: as dobras prontas são puladas.
+   Use o mesmo batch da fase 2 (se lá precisou de --batch-size 32, use aqui também).
+3. Mostre R/fase2_estrito/metricas_estrito.csv e R/fase2_estrito/intervalos_bootstrap.csv.
+4. Salve R/relatorios/estrito.md com: tempo total, RMSE e R² do ridge estrito por alvo, comparados
+   com a média e com a CNN transdutiva da fase 2 (21,29 e 28,49 Mg/ha), e os intervalos de 95 %.
+   Diga em uma frase se a vantagem da CNN sobre as métricas LiDAR (24,67 e 29,96 Mg/ha) se mantém.
+   Não atribua causas que não foram testadas.
+Não envie as previsões por parcela; elas contêm a biomassa de campo.
+```
