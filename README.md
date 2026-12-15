@@ -33,22 +33,35 @@ All models are evaluated with **nested, spatial cross-validation**: the outer lo
 block out; feature selection and hyper-parameters are tuned inside the training blocks only.
 Every feature set (LiDAR metrics, CNN embeddings, Sentinel-2, fusion) uses the same saved folds.
 
-## Phase 1 results (leave-one-block-out, n = 50 subplots, 13 blocks)
+## Results (leave-one-block-out, n = 50 subplots, 13 blocks)
 
-| Target | Model | RMSE (Mg/ha) | Pooled R² |
-|---|---|---:|---:|
-| Total biomass | predict the mean | 22.9 | −0.08 |
-| Total biomass | best LiDAR model (ridge) | 24.7 | −0.26 |
-| Araucaria biomass | predict the mean | 27.8 | −0.10 |
-| Araucaria biomass | best LiDAR model (ridge) | 30.0 | −0.28 |
+Best model for every feature set was ridge regression, tuned inside the training blocks.
 
-With spatial validation and no feature-selection leakage, plot-level LiDAR metrics do **not**
-predict the 2017 field biomass better than the mean. The earlier R² of 0.07–0.15 came from random
-folds and variable selection done on the full data. The main reasons are in the data, not the
-algorithm: an 8-year gap between the field inventory (2017) and the LiDAR flight (2025), 50 plots,
-and DBH-only allometry. Phases 2–4 test whether self-supervised and foundation-model features,
-and the 2017–2025 Sentinel-2 record of change, can close part of that gap; the planned 2026
-remeasurement removes the temporal mismatch.
+| Features | Target | RMSE (Mg/ha) | Pooled R² | RMSE of predicting the mean | Gain over the mean |
+|---|---|---:|---:|---:|---:|
+| LiDAR plot metrics (53) | Total biomass | 24.67 | −0.26 | 22.85 | −8.0 % |
+| Self-supervised CNN embeddings | Total biomass | 21.29 | 0.06 | 22.85 | +6.9 % |
+| Fusion (metrics + embeddings) | Total biomass | 21.28 | 0.06 | 22.85 | +6.9 % |
+| LiDAR plot metrics (53) | Araucaria biomass | 29.96 | −0.28 | 27.75 | −8.0 % |
+| Self-supervised CNN embeddings | Araucaria biomass | 28.49 | −0.16 | 27.75 | −2.7 % |
+| Fusion (metrics + embeddings) | Araucaria biomass | 28.41 | −0.15 | 27.75 | −2.4 % |
+
+The CNN was pre-trained without labels on 705 LiDAR + RGB patches (64 × 64 px at 0.25 m) from the
+14 blocks, 100 epochs in 14.7 min on an RTX 4050 Laptop GPU.
+
+**Reading the results.** No feature set beats predicting the mean in a demonstrable way. For total
+biomass the CNN embeddings reduce the error by 1.57 Mg/ha relative to the mean, but the 95 %
+interval of that difference (−1.27 to 3.85 Mg/ha) includes zero. They do outperform the hand-crafted
+LiDAR metrics, which are worse than the mean once feature selection is kept inside the folds (the
+earlier R² of 0.07–0.15 came from random folds and selection on the full data).
+
+**Limitations.**
+- The field inventory is from 2017 and the LiDAR flight from 2025; this gap is a plausible
+  explanation for the weak signal but has not been tested. The planned 2026 remeasurement removes it.
+- Only 50 labelled subplots, and biomass comes from DBH-only allometry.
+- The CNN saw the test blocks during pre-training (without labels). The strict test,
+  `python -m flona.train_ssl --exclude-blocks …` per outer fold, has not been run yet.
+- Cells without points at block corners get extrapolated heights, which may affect edge patches.
 
 ## Running
 
