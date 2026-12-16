@@ -4,6 +4,8 @@ Os LAS da FLONA (voo de 05/05/2025) já trazem a classe 2 (solo) e cor RGB por p
 O DTM é interpolado a partir dos pontos de solo; a altura normalizada é z − DTM(x, y);
 o CHM é a altura máxima por célula. Saída: um GeoTIFF de 7 bandas por nuvem.
 
+Fora da área com pontos, DTM e CHM ficam nodata e as demais bandas, 0 (sem extrapolação).
+
 Bandas: 1 dtm, 2 chm, 3 intensidade (média dos primeiros retornos), 4–6 r, g, b
 (média dos pontos do topo, 0–1) e 7 densidade (pontos/m²).
 
@@ -79,15 +81,24 @@ def rasterize_points(x, y, z, cls, intensity, rgb, return_num, res: float = 0.25
     dtm = np.kron(dtm_c, np.ones((k, k)))[: shape[0], : shape[1]].astype("float32")
     hag = z - dtm[iy, ix]
 
+    # área coberta: células com ponto ou a até ~1 m de uma célula com ponto. Fora dela (ex.: cantos
+    # do retângulo envolvente de parcelas giradas) nada é interpolado: CHM vira nodata e o resto 0.
+    from scipy.ndimage import maximum_filter
+
+    count = _grid_stat(ix, iy, np.ones_like(x), shape, "count")
+    covered = maximum_filter(count > 0, size=max(3, int(round(1.0 / res)) * 2 + 1))
     chm = _grid_stat(ix, iy, np.clip(hag, 0, None), shape, "max")
-    chm = np.nan_to_num(_fill(chm, "nearest"), nan=0.0)
+    chm = _fill(chm, "nearest")  # só preenche buracos pequenos; o resto é mascarado abaixo
+    chm = np.where(covered, np.nan_to_num(chm, nan=0.0), np.nan).astype("float32")
     first = return_num == 1
     inten = _grid_stat(ix[first], iy[first], intensity[first].astype(float), shape, "mean")
-    top = hag >= (chm[iy, ix] - 1.0)  # pontos a até 1 m do topo da célula
+    top = hag >= (np.nan_to_num(chm)[iy, ix] - 1.0)  # pontos a até 1 m do topo da célula
     colors = [_grid_stat(ix[top], iy[top], rgb[:, i][top].astype(float) / 65535.0, shape, "mean") for i in range(3)]
-    dens = _grid_stat(ix, iy, np.ones_like(x), shape, "count") / (res * res)
+    dens = count / (res * res)
     stack = np.stack([dtm, chm, inten, *colors, dens]).astype("float32")
     stack[2:6] = np.nan_to_num(stack[2:6], nan=0.0)
+    stack[2:6][:, ~covered] = 0.0
+    stack[0][~covered] = np.nan  # DTM também só onde há dado
     return stack, (x0, y1, res)
 
 

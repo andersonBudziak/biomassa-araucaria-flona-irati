@@ -3,15 +3,15 @@
 #   conda env create -f envs/environment.yml
 #   conda activate flona
 #   pip install -e .[lidar,dl,s2,fm,dev]
+#   python -c "import torch; print(torch.__version__, torch.cuda.is_available())"   # deve mostrar +cu126 True
+# O PyTorch vem do índice oficial com CUDA 12.6 e fixado com "+cu126": se viesse do PyPI ou do conda,
+# o torchgeo podia trocar por uma versão só de CPU (foi o que aconteceu na primeira instalação).
 name: flona
 channels:
-  - pytorch
-  - nvidia
   - conda-forge
+  - nodefaults
 dependencies:
   - python=3.11
-  - pytorch>=2.2
-  - pytorch-cuda=12.1
   - numpy
   - pandas
   - scipy
@@ -29,7 +29,10 @@ dependencies:
   - pytest
   - pip
   - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu126
+      - torch==2.14.1+cu126
+      - torchvision==0.29.1+cu126
+      - torchgeo
       - pystac-client
       - planetary-computer
       - odc-stac
-      - torchgeo

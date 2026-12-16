@@ -13,7 +13,7 @@ def test_rasterize_recovers_canopy_height(forest):
     stack, _ = rasterize_points(*forest, res=0.5)
     assert stack.shape[0] == len(BANDS)
     chm = stack[BANDS.index("chm")]
-    assert 25 < chm.max() < 32           # árvores de até 30 m
+    assert 25 < np.nanmax(chm) < 32       # árvores de até 30 m
     assert np.nanmedian(stack[BANDS.index("dtm")]) == pytest.approx(851.25, abs=1.5)
 
 
@@ -64,3 +64,18 @@ def test_pipeline_end_to_end(tmp_path):
     assert e.shape == (512,) and np.isfinite(e).all()
     log = pd.read_csv(tmp_path / "ssl" / "log_treino.csv")
     assert len(log) == 1
+
+
+def test_no_extrapolation_outside_rotated_plot():
+    """Parcela girada 45°: os cantos do retângulo envolvente não podem receber altura inventada."""
+    x, y, z, cls, inten, rgb, ret = synthetic_forest(seed=4)
+    cx, cy = x.mean(), y.mean()
+    xr = cx + (x - cx) * np.cos(np.pi / 4) - (y - cy) * np.sin(np.pi / 4)
+    yr = cy + (x - cx) * np.sin(np.pi / 4) + (y - cy) * np.cos(np.pi / 4)
+    stack, _ = rasterize_points(xr, yr, z, cls, inten, rgb, ret, res=0.5)
+    chm, dens = stack[BANDS.index("chm")], stack[BANDS.index("densidade")]
+    assert np.isnan(chm[0, 0]) and np.isnan(chm[-1, -1])          # cantos vazios
+    frac_nan = np.isnan(chm).mean()
+    assert 0.35 < frac_nan < 0.6                                     # ~metade do quadrado envolvente
+    assert (stack[BANDS.index("r")][np.isnan(chm)] == 0).all()
+    assert np.isfinite(chm[dens > 0]).all()
