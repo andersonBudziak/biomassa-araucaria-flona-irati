@@ -68,7 +68,10 @@ selection on the full data.
 - The field inventory is from 2017 and the LiDAR flight from 2025; this gap is a plausible
   explanation for the weak signal but has not been tested. The planned 2026 remeasurement removes it.
 - Only 50 labelled subplots, and biomass comes from DBH-only allometry.
-- Cells without points at block corners get extrapolated heights, which may affect edge patches.
+- **The CNN results above were computed before commit `99abab0`.** Blocks and subplots are rotated
+  about 45° in the UTM grid, and the earlier rasterization filled the empty corners of their bounding
+  boxes with nearest-neighbour heights, about half of each subplot raster. Those cells are now nodata;
+  phases 2, 4 and the strict test need to be rerun. The LiDAR-metric baseline is not affected.
 
 ## Running
 
