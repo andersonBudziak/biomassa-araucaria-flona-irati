@@ -128,7 +128,7 @@ Pasta: C:\dev\biomassa-araucaria-flona-irati, ambiente "flona". R = C:/dev/flona
 1. git pull na branch feat/pipeline-python e rode pytest -q (19 testes devem passar).
 2. python -m flona.strict_ssl --patches R/patches.npz --rasters R/rasters_parcelas
      --table R/fase1/tabela_modelo.parquet --splits R/fase1/splits/leave_block_out.json
-     --transdutivo R/fase2/baseline --out R/fase2_estrito
+     --transdutivo R/fase2/baseline --lidar R/fase1/baseline --out R/fase2_estrito
    São 13 pré-treinos de 100 épocas (~14 min cada na RTX 4050, cerca de 3 a 3,5 h no total).
    Se for interrompido, rode o mesmo comando de novo: as dobras prontas são puladas.
    Use o mesmo batch da fase 2 (se lá precisou de --batch-size 32, use aqui também).

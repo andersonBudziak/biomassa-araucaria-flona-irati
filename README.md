@@ -35,32 +35,39 @@ Every feature set (LiDAR metrics, CNN embeddings, Sentinel-2, fusion) uses the s
 
 ## Results (leave-one-block-out, n = 50 subplots, 13 blocks)
 
-Best model for every feature set was ridge regression, tuned inside the training blocks.
+Ridge regression, tuned inside the training blocks. RMSE in Mg/ha, pooled R² in brackets.
 
-| Features | Target | RMSE (Mg/ha) | Pooled R² | RMSE of predicting the mean | Gain over the mean |
-|---|---|---:|---:|---:|---:|
-| LiDAR plot metrics (53) | Total biomass | 24.67 | −0.26 | 22.85 | −8.0 % |
-| Self-supervised CNN embeddings | Total biomass | 21.29 | 0.06 | 22.85 | +6.9 % |
-| Fusion (metrics + embeddings) | Total biomass | 21.28 | 0.06 | 22.85 | +6.9 % |
-| LiDAR plot metrics (53) | Araucaria biomass | 29.96 | −0.28 | 27.75 | −8.0 % |
-| Self-supervised CNN embeddings | Araucaria biomass | 28.49 | −0.16 | 27.75 | −2.7 % |
-| Fusion (metrics + embeddings) | Araucaria biomass | 28.41 | −0.15 | 27.75 | −2.4 % |
+| Features | Total biomass | Araucaria biomass |
+|---|---:|---:|
+| Predicting the mean | 22.85 (−0.08) | 27.75 (−0.10) |
+| LiDAR plot metrics (53) | 24.67 (−0.26) | 29.96 (−0.28) |
+| Self-supervised CNN, pre-trained on all 14 blocks | 21.29 (0.06) | 28.49 (−0.16) |
+| **Self-supervised CNN, test block left out of pre-training (strict)** | **25.09 (−0.30)** | **29.89 (−0.27)** |
 
-The CNN was pre-trained without labels on 705 LiDAR + RGB patches (64 × 64 px at 0.25 m) from the
-14 blocks, 100 epochs in 14.7 min on an RTX 4050 Laptop GPU.
+Block-bootstrap 95 % intervals for the RMSE gain of the strict CNN (positive = strict CNN errs less):
 
-**Reading the results.** No feature set beats predicting the mean in a demonstrable way. For total
-biomass the CNN embeddings reduce the error by 1.57 Mg/ha relative to the mean, but the 95 %
-interval of that difference (−1.27 to 3.85 Mg/ha) includes zero. They do outperform the hand-crafted
-LiDAR metrics, which are worse than the mean once feature selection is kept inside the folds (the
-earlier R² of 0.07–0.15 came from random folds and selection on the full data).
+| Compared with | Total biomass | Araucaria biomass |
+|---|---|---|
+| Predicting the mean | −2.24 (−6.03 to 0.72) | −2.13 (−7.86 to 2.10) |
+| LiDAR plot metrics | −0.42 (−3.26 to 2.05) | 0.08 (−5.19 to 4.42) |
+| CNN pre-trained on all blocks | −3.81 (−6.60 to −1.42) | −1.39 (−5.53 to 2.07) |
+
+The CNN was pre-trained without labels on 705 LiDAR + RGB patches (64 × 64 px at 0.25 m),
+100 epochs per run on an RTX 4050 Laptop GPU (14.7 min for one run; 13 strict runs in 4 h 44 min).
+
+**Reading the results.** No feature set predicts the 2017 field biomass better than the mean.
+The apparent advantage of the CNN (21.29 Mg/ha) does not hold when the test block is also left out of
+pre-training: the strict CNN is tied with the hand-crafted LiDAR metrics, and for total biomass it is
+clearly worse than the transductive version (interval excludes zero). The strict run also changes the
+normalization statistics and the number of patches, and used one seed per fold, so it does not isolate
+why the transductive score was lower. The 21.29 Mg/ha figure should not be read as the expected error
+on a new block. The earlier R² of 0.07–0.15 of the R pipeline came from random folds and variable
+selection on the full data.
 
 **Limitations.**
 - The field inventory is from 2017 and the LiDAR flight from 2025; this gap is a plausible
   explanation for the weak signal but has not been tested. The planned 2026 remeasurement removes it.
 - Only 50 labelled subplots, and biomass comes from DBH-only allometry.
-- The CNN saw the test blocks during pre-training (without labels). The strict test,
-  `python -m flona.train_ssl --exclude-blocks …` per outer fold, has not been run yet.
 - Cells without points at block corners get extrapolated heights, which may affect edge patches.
 
 ## Running
@@ -69,7 +76,7 @@ earlier R² of 0.07–0.15 came from random folds and selection on the full data
 conda env create -f envs/environment.yml && conda activate flona
 pip install -e .[lidar,dl,s2,fm,dev]
 cp configs/default.yaml configs/local.yaml   # edit data_root / results_root
-pytest                                       # 16 tests on synthetic data, no private data needed
+pytest                                       # 19 tests on synthetic data, no private data needed
 python -m flona.phase1
 ```
 

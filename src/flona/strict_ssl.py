@@ -11,7 +11,7 @@ retoma de onde parou.
 
     python -m flona.strict_ssl --patches R/patches.npz --rasters R/rasters_parcelas \
         --table R/fase1/tabela_modelo.parquet --splits R/fase1/splits/leave_block_out.json \
-        --transdutivo R/fase2/baseline --out R/fase2_estrito
+        --transdutivo R/fase2/baseline --lidar R/fase1/baseline --out R/fase2_estrito
 """
 from __future__ import annotations
 
@@ -69,6 +69,7 @@ def main(argv=None):
     ap.add_argument("--splits", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--transdutivo", default=None, help="pasta fase2/baseline com previsoes_cnn_ssl_*.csv")
+    ap.add_argument("--lidar", default=None, help="pasta fase1/baseline com previsoes_lidar_metricas_*.csv")
     ap.add_argument("--epochs", type=int, default=100)
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--workers", type=int, default=2)
@@ -122,6 +123,11 @@ def main(argv=None):
             tr = tr[tr["modelo"] == "ridge"].merge(table[["parcela_id", "bloco"]], on="parcela_id")
             ci.append({"alvo": target, "comparacao": "estrito ridge vs transdutivo ridge",
                        **dict(zip(["ganho_rmse", "ic95_inf", "ic95_sup"], block_bootstrap_rmse_diff(ridge, tr)))})
+        if a.lidar:
+            li = pd.read_csv(Path(a.lidar) / f"previsoes_lidar_metricas_{target}.csv")
+            li = li[li["modelo"] == "ridge"].merge(table[["parcela_id", "bloco"]], on="parcela_id")
+            ci.append({"alvo": target, "comparacao": "estrito ridge vs metricas LiDAR ridge",
+                       **dict(zip(["ganho_rmse", "ic95_inf", "ic95_sup"], block_bootstrap_rmse_diff(ridge, li)))})
     metrics = pd.concat(rows, ignore_index=True)
     metrics.to_csv(out / "metricas_estrito.csv", index=False)
     ci = pd.DataFrame(ci)
