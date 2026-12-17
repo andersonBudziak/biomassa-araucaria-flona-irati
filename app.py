@@ -526,8 +526,8 @@ elif capitulo == "Metodologia":
         """
         <div class="step-row">
             <div class="step-num">1</div>
-            <div><h4>Aquisição LiDAR</h4><p>LiDAR aerotransportado por UAV (densidade mínima de 50 pontos/m²)
-            sobre as 25 parcelas, gerando uma nuvem de pontos 3D usada para extrair o Modelo de Altura do
+            <div><h4>Aquisição LiDAR</h4><p>LiDAR aerotransportado por UAV (voo de maio de 2025, mediana de
+            ~160 pontos/m²), que hoje cobre 14 das 25 parcelas (53 subparcelas de 50 m × 50 m), gerando uma nuvem de pontos 3D usada para extrair o Modelo de Altura do
             Dossel (CHM) e segmentar copas individuais.</p></div>
         </div>
         """,

@@ -1,53 +1,103 @@
-# Biomassa de Copa de Araucária — Apresentação (Streamlit)
+# Araucaria biomass at FLONA de Irati — LiDAR, Sentinel-2 and self-supervised deep learning
 
-Site de apresentação em alto nível do projeto de doutorado, com storytelling e mapa
-interativo das 25 parcelas permanentes de estudo (FLONA de Irati).
+Research code for estimating above-ground biomass of *Araucaria angustifolia* and of the whole
+mixed ombrophilous forest in the permanent plots of the Irati National Forest (Paraná, Brazil).
+The repository also hosts the Streamlit site that presents the project (`app.py`).
 
-## Como rodar localmente
+## Study design
 
-1. Instale as dependências (recomenda-se um ambiente virtual):
-   ```bash
-   pip install -r requirements.txt
-   ```
+| Item | Value |
+|---|---|
+| Plots | 25 permanent 1-ha plots (blocks), each split into four 50 × 50 m subplots (100 subplots) |
+| Field data | 2017 inventory: 18,190 stems, 138 species, 1,052 live Araucaria; DBH only |
+| Biomass | local polynomial allometry in DBH, now in code (`flona.allometry`) instead of Excel formulas |
+| LiDAR | UAV flight of 5 May 2025, ~102 M points with RGB, SIRGAS 2000 / UTM 22S; covers 14 blocks / 53 subplots |
+| Modelling set | 50 subplots in 13 blocks with both field and LiDAR data |
 
-2. Rode o app:
-   ```bash
-   streamlit run app.py
-   ```
-
-3. O navegador abrirá automaticamente em `http://localhost:8501`.
-
-## Estrutura
+## Workflow
 
 ```
-streamlit_app/
-├── app.py              # aplicação principal (todas as páginas/capítulos)
-├── requirements.txt
-├── data/
-│   └── Parcelas.gpkg    # vetorial das 25 parcelas permanentes
-└── README.md
+Phase 0  envs/environment.yml, configs/local.yaml (paths), data kept out of git
+Phase 1  flona.phase1        inventory cleaning → biomass per subplot → leave-block-out splits → baselines
+Phase 2  flona.lidar.rasters  LAS → DTM / CHM / intensity / RGB / density GeoTIFFs (0.25 m)
+         flona.lidar.patches  64 × 64 patches from the 14 blocks
+         flona.train_ssl      masked-image self-supervised pre-training of a compact ResNet (PyTorch)
+         flona.embed_plots    256-d embeddings per subplot (mean + std of patch embeddings)
+Phase 3  flona.s2.stac        Sentinel-2 L2A 2017–2025 per subplot (Planetary Computer STAC)
+         flona.s2.disturbance harmonic baseline + standardized residuals → disturbance events, trends
+         flona.s2.embeddings  foundation-model embeddings (SSL4EO-S12 MoCo ResNet-50; Prithvi optional)
+Phase 4  flona.compare        every feature set evaluated on the same spatial splits → comparison table
 ```
 
-## Capítulos do site
+All models are evaluated with **nested, spatial cross-validation**: the outer loop leaves one whole
+block out; feature selection and hyper-parameters are tuned inside the training blocks only.
+Every feature set (LiDAR metrics, CNN embeddings, Sentinel-2, fusion) uses the same saved folds.
 
-1. **Início** — abertura com a pergunta central da pesquisa
-2. **O Contexto** — Floresta Ombrófila Mista, ameaça à Araucária, problema de pesquisa
-3. **Área de Estudo** — mapa interativo das parcelas (clique para ver área/ID)
-4. **Metodologia** — as 5 etapas, do campo ao mapa de biomassa
-5. **Hipóteses & Objetivos**
-6. **Cronograma** — tabela por ano
-7. **Resultados Esperados**
+## Results (leave-one-block-out, n = 50 subplots, 13 blocks)
 
-## Personalizações fáceis
+Ridge regression, tuned inside the training blocks. RMSE in Mg/ha, pooled R² in brackets.
+CNN results use the corrected rasters (commit `99abab0`, no extrapolation outside the area with points).
 
-- **Cores**: edite as variáveis CSS no topo de `app.py` (bloco `<style>`, seção `:root`)
-- **Textos**: cada capítulo é um bloco `elif capitulo == "..."` dentro de `app.py`
-- **Novas camadas no mapa**: se depois você quiser adicionar outra camada vetorial
-  (ex.: limite da FLONA, copas segmentadas), basta carregar com `geopandas` e
-  adicionar outro `folium.GeoJson(...)` na página "Área de Estudo"
+| Features | Total biomass | Araucaria biomass |
+|---|---:|---:|
+| Predicting the mean | 22.85 (−0.08) | 27.75 (−0.10) |
+| LiDAR plot metrics (53) | 24.67 (−0.26) | 29.96 (−0.28) |
+| Self-supervised CNN, pre-trained on all 14 blocks (transductive) | 22.51 (−0.05) | 31.29 (−0.39) |
+| Fusion (metrics + transductive CNN) | 22.67 (−0.06) | 29.39 (−0.23) |
+| **Self-supervised CNN, test block left out of pre-training (strict)** | **23.00 (−0.09)** | **28.85 (−0.18)** |
 
-## Publicar online (opcional)
+Block-bootstrap 95 % intervals for the RMSE gain of the strict CNN (positive = strict CNN errs less):
 
-O jeito mais rápido é o [Streamlit Community Cloud](https://streamlit.io/cloud):
-suba esta pasta para um repositório do GitHub e conecte o repositório lá —
-gera um link público para compartilhar com os professores.
+| Compared with | Total biomass | Araucaria biomass |
+|---|---|---|
+| Predicting the mean | −0.14 (−3.05 to 1.71) | −1.10 (−5.34 to 1.88) |
+| LiDAR plot metrics | 1.68 (−1.90 to 4.68) | 1.11 (−2.77 to 4.50) |
+| Transductive CNN | −0.49 (−1.79 to 0.82) | 2.44 (−0.49 to 5.41) |
+
+The CNN was pre-trained without labels on 705 LiDAR + RGB patches (64 × 64 px at 0.25 m),
+100 epochs per run on an RTX 4050 Laptop GPU (about 15 min per run; 13 strict runs in about 5 h).
+
+**Reading the results.** No feature set predicts the 2017 field biomass better than the mean in a
+demonstrable way: every interval includes zero. The strict CNN errs slightly less than the
+hand-crafted LiDAR metrics on both targets, but that difference is also within the noise. The earlier
+R² of 0.07–0.15 of the R pipeline came from random folds and variable selection on the full data.
+
+An earlier run (before `99abab0`) filled the empty corners of the rotated block and subplot rasters
+with nearest-neighbour heights (median 45 % of each subplot raster). In that run the transductive CNN
+reached 21.29 Mg/ha on total biomass, but the strict version was clearly worse (25.09); with the
+corrected rasters the two are tied. Each run used one seed, so the change between runs cannot be
+attributed to the correction with confidence.
+
+**Limitations.**
+- The field inventory is from 2017 and the LiDAR flight from 2025; this gap is a plausible
+  explanation for the weak signal but has not been tested. The planned 2026 remeasurement removes it.
+- Only 50 labelled subplots, and biomass comes from DBH-only allometry.
+- One seed per run; the intervals do not include training randomness.
+
+## Running
+
+```bash
+conda env create -f envs/environment.yml && conda activate flona
+pip install -e .[lidar,dl,s2,fm,dev]
+cp configs/default.yaml configs/local.yaml   # edit data_root / results_root
+pytest                                       # 20 tests on synthetic data, no private data needed
+python -m flona.phase1
+```
+
+The step-by-step commands for each phase are in [`docs/PROMPTS_CLAUDE_LOCAL.md`](docs/PROMPTS_CLAUDE_LOCAL.md).
+
+## Data policy
+
+The field inventory belongs to UNICENTRO/ICMBio and is **not** in this repository; LAS files
+(2.6 GB), rasters, patches and model weights are also excluded (`.gitignore`). Point
+`configs/local.yaml` to your local copies.
+
+## Presentation site (Streamlit)
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Chapters: opening, context, study area (interactive map), field data, methodology, hypotheses,
+timeline and expected results. `data/Parcelas.gpkg` holds the plot outlines used by the map.
