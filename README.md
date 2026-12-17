@@ -36,42 +36,43 @@ Every feature set (LiDAR metrics, CNN embeddings, Sentinel-2, fusion) uses the s
 ## Results (leave-one-block-out, n = 50 subplots, 13 blocks)
 
 Ridge regression, tuned inside the training blocks. RMSE in Mg/ha, pooled R² in brackets.
+CNN results use the corrected rasters (commit `99abab0`, no extrapolation outside the area with points).
 
 | Features | Total biomass | Araucaria biomass |
 |---|---:|---:|
 | Predicting the mean | 22.85 (−0.08) | 27.75 (−0.10) |
 | LiDAR plot metrics (53) | 24.67 (−0.26) | 29.96 (−0.28) |
-| Self-supervised CNN, pre-trained on all 14 blocks | 21.29 (0.06) | 28.49 (−0.16) |
-| **Self-supervised CNN, test block left out of pre-training (strict)** | **25.09 (−0.30)** | **29.89 (−0.27)** |
+| Self-supervised CNN, pre-trained on all 14 blocks (transductive) | 22.51 (−0.05) | 31.29 (−0.39) |
+| Fusion (metrics + transductive CNN) | 22.67 (−0.06) | 29.39 (−0.23) |
+| **Self-supervised CNN, test block left out of pre-training (strict)** | **23.00 (−0.09)** | **28.85 (−0.18)** |
 
 Block-bootstrap 95 % intervals for the RMSE gain of the strict CNN (positive = strict CNN errs less):
 
 | Compared with | Total biomass | Araucaria biomass |
 |---|---|---|
-| Predicting the mean | −2.24 (−6.03 to 0.72) | −2.13 (−7.86 to 2.10) |
-| LiDAR plot metrics | −0.42 (−3.26 to 2.05) | 0.08 (−5.19 to 4.42) |
-| CNN pre-trained on all blocks | −3.81 (−6.60 to −1.42) | −1.39 (−5.53 to 2.07) |
+| Predicting the mean | −0.14 (−3.05 to 1.71) | −1.10 (−5.34 to 1.88) |
+| LiDAR plot metrics | 1.68 (−1.90 to 4.68) | 1.11 (−2.77 to 4.50) |
+| Transductive CNN | −0.49 (−1.79 to 0.82) | 2.44 (−0.49 to 5.41) |
 
 The CNN was pre-trained without labels on 705 LiDAR + RGB patches (64 × 64 px at 0.25 m),
-100 epochs per run on an RTX 4050 Laptop GPU (14.7 min for one run; 13 strict runs in 4 h 44 min).
+100 epochs per run on an RTX 4050 Laptop GPU (about 15 min per run; 13 strict runs in about 5 h).
 
-**Reading the results.** No feature set predicts the 2017 field biomass better than the mean.
-The apparent advantage of the CNN (21.29 Mg/ha) does not hold when the test block is also left out of
-pre-training: the strict CNN is tied with the hand-crafted LiDAR metrics, and for total biomass it is
-clearly worse than the transductive version (interval excludes zero). The strict run also changes the
-normalization statistics and the number of patches, and used one seed per fold, so it does not isolate
-why the transductive score was lower. The 21.29 Mg/ha figure should not be read as the expected error
-on a new block. The earlier R² of 0.07–0.15 of the R pipeline came from random folds and variable
-selection on the full data.
+**Reading the results.** No feature set predicts the 2017 field biomass better than the mean in a
+demonstrable way: every interval includes zero. The strict CNN errs slightly less than the
+hand-crafted LiDAR metrics on both targets, but that difference is also within the noise. The earlier
+R² of 0.07–0.15 of the R pipeline came from random folds and variable selection on the full data.
+
+An earlier run (before `99abab0`) filled the empty corners of the rotated block and subplot rasters
+with nearest-neighbour heights (median 45 % of each subplot raster). In that run the transductive CNN
+reached 21.29 Mg/ha on total biomass, but the strict version was clearly worse (25.09); with the
+corrected rasters the two are tied. Each run used one seed, so the change between runs cannot be
+attributed to the correction with confidence.
 
 **Limitations.**
 - The field inventory is from 2017 and the LiDAR flight from 2025; this gap is a plausible
   explanation for the weak signal but has not been tested. The planned 2026 remeasurement removes it.
 - Only 50 labelled subplots, and biomass comes from DBH-only allometry.
-- **The CNN results above were computed before commit `99abab0`.** Blocks and subplots are rotated
-  about 45° in the UTM grid, and the earlier rasterization filled the empty corners of their bounding
-  boxes with nearest-neighbour heights, about half of each subplot raster. Those cells are now nodata;
-  phases 2, 4 and the strict test need to be rerun. The LiDAR-metric baseline is not affected.
+- One seed per run; the intervals do not include training randomness.
 
 ## Running
 
@@ -79,7 +80,7 @@ selection on the full data.
 conda env create -f envs/environment.yml && conda activate flona
 pip install -e .[lidar,dl,s2,fm,dev]
 cp configs/default.yaml configs/local.yaml   # edit data_root / results_root
-pytest                                       # 19 tests on synthetic data, no private data needed
+pytest                                       # 20 tests on synthetic data, no private data needed
 python -m flona.phase1
 ```
 
